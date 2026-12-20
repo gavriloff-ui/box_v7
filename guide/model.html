@@ -1,0 +1,108 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DEXP FC-2130 · Корпус</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef1ef;color:#213535;font:15px system-ui;display:grid;grid-template-columns:1fr 310px}main{position:relative;height:100dvh;background:radial-gradient(#bac7c5 0.7px,transparent 1px) 0 0/19px 19px}canvas{width:100%;height:100%;touch-action:none;cursor:grab}aside{background:white;padding:26px;overflow:auto;max-height:100dvh}h1{font-size:24px;margin:6px 0}small,p{color:#576969;line-height:1.55}b{color:#097369;font-size:12px;letter-spacing:1.6px}label{display:flex;justify-content:space-between;align-items:center;margin:14px 0}input{accent-color:#097369}input[type=range]{width:100%}input[type=number]{width:78px;border:1px solid #ccd7d5;padding:6px;border-radius:6px;font:inherit}button{background:white;border:1px solid #cdd7d4;border-radius:9px;padding:10px;font:inherit;color:inherit;cursor:pointer}button:hover{background:#dbefea}#save{width:100%;background:#11665f;color:white}nav,footer{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;top:16px}footer{top:auto;bottom:15px;font-size:12px;background:#eef1ef;padding:4px}hr{border:none;border-top:1px solid #dee6e4;margin:20px 0}@media(max-width:760px){body{display:block}main{height:65dvh}aside{max-height:none}button{font-size:13px}}
+</style>
+<main><canvas id="view"></canvas><nav><button id="whole">В сборе</button> <button id="cut">Лабиринт</button> <button id="parts">Разборка</button></nav><footer>Вращение мышью · Масштаб колесом</footer></main>
+<aside><b>МДФ / 16 ММ</b><h1>DEXP FC-2130</h1><p>Камера с направляющей</p><small id="size"></small><hr>
+<label>Раздвинуть слои <output id="pct"></output></label><input id="gap" type="range" value="0" aria-label="Раздвинуть слои">
+<label>Правая стенка<input id="side" type="checkbox"></label><label>Динамик<input id="driver" type="checkbox" checked></label>
+<label>Путь волны<input id="flow" type="checkbox" checked></label><hr><b>ГАБАРИТЫ · ММ</b>
+<label>Высота<input id="h" type="number" min="380" max="800" value="480"></label>
+<label>Глубина<input id="d" type="number" min="260" max="500" value="320"></label>
+<label>Внутренние слои<input id="n" type="number" min="9" max="18" value="10"></label>
+<label>Вырез Ø, мм<input id="hole" type="number" min="100" max="126" value="116"></label>
+<p id="info"></p><button id="save">Скачать эскиз DXF · 1:1</button>
+<p><small>Перед резкой проверьте вырез, глубину корзины и крепёж. Динамик условный. Канал без акустического расчёта. В DXF нет отверстий под крепёж и поправок на фрезу.</small></p></aside>
+<script src="three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),T=THREE,c=$('view'),r=new T.WebGLRenderer({canvas:c,alpha:true,antialias:true}),s=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,1,5000),group=new T.Group()
+r.setPixelRatio(Math.min(2,devicePixelRatio))
+s.add(group,new T.HemisphereLight(0xfffaff,0xd4bfaa,1.65))
+let light=new T.DirectionalLight(0xfff4e3,2.1);light.position.set(3,5,4);s.add(light)
+let H,D,N,W,R,insert,profile,wall,face,yaw=1.31,pitch=.105,zoom=1,span
+function mesh(g,color,parent=group){
+let m=new T.Mesh(g,new T.MeshStandardMaterial({color,side:T.DoubleSide}));parent.add(m);return m}
+function board(points,color,hole=false){
+let shape=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)))
+if(hole){let path=new T.Path();path.absarc(W/2,96,R,0,Math.PI*2,true);shape.holes.push(path)}
+let g=new T.ExtrudeGeometry(shape,{depth:16,bevelEnabled:false,curveSegments:48}),m=mesh(g,color)
+m.add(new T.LineSegments(new T.EdgesGeometry(g,24),new T.LineBasicMaterial({color:0x603e24,transparent:true,opacity:.6})))
+return m}
+function build(){
+group.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});group.clear()
+;[H,D,N,R]=['h','d','n','hole'].map(id=>+$(id).value);W=16*(N+2);R/=2
+// Original section coordinates in mm, measured from the front top edge.
+function section(commands){
+ const points=[]
+ for(const v of commands){
+  if(v.length===2){points.push(v);continue}
+  const [x,y]=points.at(-1),[a,b,c,d,u,w]=v
+  for(let i=1;i<=32;i++){
+   let t=i/32,k=1-t
+   points.push([k**3*x+3*k*k*t*a+3*k*t*t*c+t**3*u,k**3*y+3*k*k*t*b+3*k*t*t*d+t**3*w])
+  }
+ }
+ return points.map(([x,y])=>[x<=16?x:x>=304?D+x-320:16+(x-16)*(D-32)/288,
+ H-(y<=192?y:y>=464?H+y-480:192+(y-192)*(H-208)/272)])
+}
+profile=section([[16, 0], [320, 0], [320, 480], [0, 480], [0, 464], [268, 464], [287.88, 464, 304, 447.88, 304, 428], [304, 52], [304, 32.12, 287.88, 16, 268, 16], [226, 16], [206.12, 16, 190, 32.12, 190, 52], [190, 318], [190, 329.05, 181.05, 338, 170, 338], [109, 338], [98.33, 338, 98.33, 322, 109, 322], [152, 322], [164.15, 322, 174, 312.15, 174, 300], [174, 256], [174, 243.85, 164.15, 234, 152, 234], [109, 234], [98.33, 234, 98.33, 218, 109, 218], [152, 218], [164.15, 218, 174, 208.15, 174, 196], [174, 166], [174, 109, 77, 16, 34, 16], [16, 16]])
+insert=section([[16, 166], [126, 166], [136.67, 166, 136.67, 182, 126, 182], [92, 182], [75.43, 182, 62, 195.43, 62, 212], [62, 248], [62, 260.15, 71.85, 270, 84, 270], [126, 270], [136.67, 270, 136.67, 286, 126, 286], [84, 286], [71.85, 286, 62, 295.85, 62, 308], [62, 336], [62, 356.99, 79.01, 374, 100, 374], [190, 374], [216.51, 374, 238, 352.51, 238, 326], [238, 76], [238, 65.33, 254, 65.33, 254, 76], [254, 326], [254, 361.35, 225.35, 390, 190, 390], [100, 390], [70.18, 390, 46, 365.82, 46, 336], [46, 230], [46, 207, 30, 192, 0, 192], [16, 192]])
+const route=section([[64, 96], [106, 96, 154, 135, 154, 167], [154, 190, 144, 200, 120, 200], [105, 200], [73, 200, 73, 252, 105, 252], [127, 252], [162, 252, 162, 304, 127, 304], [105, 304], [73, 304, 73, 356, 105, 356], [166, 356], [204, 356, 214, 348, 214, 308], [214, 77], [214, 24, 279, 24, 279, 77], [279, 370], [279, 413, 252, 427, 205, 427], [-27, 427]])
+wall=[[16,H],[D,H],[D,0],[0,0],[0,H-192],[16,H-192]]
+face=[[0,0],[W,0],[W,192],[0,192]]
+let e=+$('gap').value/100
+for(let i=0;i<N+2;i++){
+if(i===N+1&&!$('side').checked)continue
+let end=i===0||i===N+1,m=board(end?wall:profile,end?0xd4a365:i%2?0xdcb279:0xe4bd85)
+if(!end)m.add(board(insert,i%2?0xdcb279:0xe4bd85));m.rotation.y=Math.PI/2;m.position.set((i-(N+1)/2)*(16+32*e)-8+(end?Math.sign(i-1)*90*e:0),-H/2,D/2)}
+let f=board(face,0xe9bd81,true);f.position.set(-W/2,H/2-192,D/2-16+100*e)
+if($('driver').checked){
+let p=new T.Group();group.add(p);p.position.set(0,H/2-96,D/2+195*e)
+function cyl(t,b,h,z,col,open=false){let m=mesh(new T.CylinderGeometry(t,b,h,80,1,open),col,p);m.rotation.x=Math.PI/2;m.position.z=z}
+cyl(55,32,36,-18,0x35383b,true);cyl(32,32,19,-45,0x282b30)
+cyl(65,65,4,2,0x24272b,true);cyl(49,16,24,-8,0x393d43,true);cyl(16,16,27,-4,0x161b20)
+for(let [rad,t,z,col] of [[59,6,3,0x202327],[50,4,5,0x111315],[15,2,10,0x919395]])mesh(new T.TorusGeometry(rad,t,16,96),col,p).position.z=z
+mesh(new T.SphereGeometry(13,40,24),0x42464a,p).position.z=8}
+$('flow').disabled=!!e||$('side').checked
+if(!$('flow').disabled&&$('flow').checked){
+ const path=new T.CurvePath()
+ const pts=route.map(([x,y])=>new T.Vector3(W/2-14,y-H/2,D/2-x))
+ pts.slice(1).forEach((v,i)=>path.add(new T.LineCurve3(pts[i],v)))
+ const guide=new T.Group();group.add(guide)
+ function marker(g){let obj=new T.Mesh(g,new T.MeshBasicMaterial({color:0x006a70}));guide.add(obj);return obj}
+ marker(new T.TubeGeometry(path,480,1.5,8,false))
+ for(let i=0;i<16;i++){
+  const t=(i+.94)/16,cone=marker(new T.ConeGeometry(5.4,13,16))
+  cone.position.copy(path.getPoint(t))
+  cone.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),path.getTangent(t))
+ }
+}
+span=W+e*((N+1)*32+180)
+$('size').textContent=H+' × '+W+' × '+D+' мм · В × Ш × Г'
+$('info').textContent=N+' пар профилей + 2 боковины + фасад '+W+' × 192 мм'
+$('pct').textContent=Math.round(e*100)+' %';draw()}
+function draw(){
+let w=c.clientWidth,h=c.clientHeight,k=Math.min((h-94)/(H+100),(w-24)/(span+D*.86+120*$('gap').value/100))*zoom
+r.setSize(w,h,false);Object.assign(cam,{left:-w/2/k,right:w/2/k,top:h/2/k,bottom:-h/2/k})
+cam.position.setFromSphericalCoords(2000,Math.PI/2-pitch,yaw);cam.lookAt(0,0,0);cam.updateProjectionMatrix();r.render(s,cam)}
+function mode(angle,tilt,g,side){yaw=angle;pitch=tilt;zoom=1;$('gap').value=g;$('side').checked=side;build()}
+$('whole').onclick=()=>mode(.62,.27,0,true)
+$('cut').onclick=()=>($('flow').checked=true,mode(Math.PI/2,0,0,false))
+$('parts').onclick=()=>mode(.64,.23,80,true)
+for(let id of ['gap','side','driver','flow'])$(id).oninput=build
+for(let id of ['h','d','n','hole'])$(id).onchange=function(){this.value=Math.max(+this.min,Math.min(+this.max,Math.round(+this.value)));build()}
+c.onpointerdown=e=>c.setPointerCapture(e.pointerId)
+c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId)){yaw-=e.movementX*.01;pitch=Math.max(-1.5,Math.min(1.5,pitch+e.movementY*.01));draw()}}
+c.onwheel=e=>{e.preventDefault();zoom=Math.max(.35,Math.min(4,zoom*Math.exp(-e.deltaY*.001)));draw()}
+function dxf(){
+let out=[0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1015',9,'$INSUNITS',70,4,0,'ENDSEC',0,'SECTION',2,'ENTITIES']
+function poly(points,x,y,name){out.push(0,'LWPOLYLINE',100,'AcDbEntity',8,name,100,'AcDbPolyline',90,points.length,70,1);for(let [i,j] of points)out.push(10,i+x,20,j+y)}
+for(let i=0;i<N+2;i++)poly(i<N?profile:wall,i%4*(D+24),Math.floor(i/4)*(H+24),i<N?'CORE':'SIDE')
+let base=Math.ceil((N+2)/4)*(H+24);for(let i=0;i<N;i++)poly(insert,i%4*(D+24),base+Math.floor(i/4)*(H+24),'INSERT');let y=base+Math.ceil(N/4)*(H+24);poly(face,0,y,'FRONT')
+out.push(0,'CIRCLE',100,'AcDbEntity',8,'CUT',100,'AcDbCircle',10,W/2,20,y+96,30,0,40,R,0,'ENDSEC',0,'EOF')
+return out.join('\r\n')+'\r\n'}
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([dxf()]));a.download='FC2130-guide.dxf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+window.onresize=draw;build()
+</script></html>
+
+
