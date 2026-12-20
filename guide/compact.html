@@ -1,0 +1,368 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DEXP FC-2130 · Корпус</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef1ef;color:#213535;font:15px system-ui;display:grid;grid-template-columns:1fr 310px}main{position:relative;height:100dvh;background:radial-gradient(#bac7c5 0.7px,transparent 1px) 0 0/19px 19px}canvas{width:100%;height:100%;touch-action:none;cursor:grab}aside{background:white;padding:26px;overflow:auto;max-height:100dvh}h1{font-size:24px;margin:6px 0}small,p{color:#576969;line-height:1.55}b{color:#097369;font-size:12px;letter-spacing:1.6px}label{display:flex;justify-content:space-between;align-items:center;margin:14px 0}input{accent-color:#097369}input[type=range]{width:100%}input[type=number]{width:78px;border:1px solid #ccd7d5;padding:6px;border-radius:6px;font:inherit}button{background:white;border:1px solid #cdd7d4;border-radius:9px;padding:10px;font:inherit;color:inherit;cursor:pointer}button:hover{background:#dbefea}#save{width:100%;background:#11665f;color:white}nav,footer{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;top:16px}footer{top:auto;bottom:15px;font-size:12px;background:#eef1ef;padding:4px}hr{border:none;border-top:1px solid #dee6e4;margin:20px 0}@media(max-width:760px){body{display:block}main{height:65dvh}aside{max-height:none}button{font-size:13px}}
+</style>
+<main><canvas id="view"></canvas><nav><button id="whole">В сборе</button> <button id="cut">Лабиринт</button> <button id="parts">Разборка</button></nav><footer>Вращение мышью · Масштаб колесом</footer></main>
+<aside><b>МДФ / 16 ММ</b><h1>DEXP FC-2130</h1><p>Visaton PT 57 NG · v0.12</p><small id="size"></small><hr>
+<label><span id="gapLabel">Раздвинуть слои </span><output id="pct"></output></label><input id="gap" type="range" value="0" aria-label="Раздвинуть слои">
+<div style="display:flex;gap:6px;margin-bottom:8px"><button id="back">Клеммник</button><button id="cable">Маршрут проводов</button></div>
+<button id="slices" style="width:100%">Слои гнезда Ø50</button>
+<label>Пилот Ø, глубина 10 мм<input type="number" id="pilot" min="1.5" max="2.8" step="0.1" value="2"></label>
+<label>Установить PT 57 NG<input type="checkbox" id="installed" checked></label>
+<small>Без вставки. Фрезеровать торцы до склейки. DXF торцов — отдельная операция, вид сзади, от большего номера к меньшему. Пилоты проверить на обрезке.</small>
+<button id="rearDXF" style="width:100%;margin-top:10px">DXF · торцы слоёв</button>
+<label>Показать провода<input type="checkbox" id="showWire" checked></label>
+<small id="wireInfo"></small><hr><button id="focus" style="width:100%">Вид спереди</button>
+<button id="mount" style="width:100%;margin-bottom:8px">Крепление динамика</button>
+<details id="settings"><summary>Пробная разметка · 4 самореза</summary>
+<label>Окружность Ø, мм<input type="number" id="pcd" min="124" max="152" step="0.1" value="138"></label>
+<label>Угол, °<input type="number" id="angle" min="0" max="90" step="0.1" value="45"></label>
+<small>Вид спереди. Угол от правого горизонтального радиуса вверх. Шаг 90°. Саморезы 3,5 × 16 мм, ушки 2 мм, прокладка 1 мм. Проверьте посадку и глубину на обрезке.</small>
+<p id="note"></p><button id="trial">Отдельный шаблон DXF</button></details>
+<button id="panel" style="width:100%;margin-top:8px">Крепление фасада</button>
+<p><small>Фасад · 4 штифта Ø6 × 20 мм. Отверстия Ø6,3 мм на 8 мм с тыла фасада и 14 мм в торцах боковин.</small></p><label>Штифты Ø6<input id="pins" type="checkbox" checked></label><small id="pinInfo"></small>
+<label>Правая стенка<input id="side" type="checkbox"></label><label>Динамик<input id="driver" type="checkbox" checked></label>
+<label>Путь волны<input id="flow" type="checkbox" checked></label><hr><b>ГАБАРИТЫ · ММ</b>
+<label>Высота<input id="h" type="number" min="380" max="800" value="480"></label>
+<label>Глубина<input id="d" type="number" min="260" max="500" value="274"></label>
+<label>Внутренние слои<input id="n" type="number" min="9" max="18" value="10"></label>
+<label>Вырез Ø, мм<input id="hole" type="number" min="100" max="126" value="116"></label>
+<p id="info"></p><button id="save">Скачать эскиз DXF · 1:1</button>
+<p><small>Перед резкой проверьте вырез, глубину корзины и крепёж. Динамик условный. DXF — торцы сверлятся отдельно. Слои FACE_BACK_8 и BLIND_8 сверлить изнутри на 8 мм. Основной DXF без пробной разметки саморезов и поправок на фрезу.</small></p></aside>
+<script src="three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),T=THREE,c=$('view'),r=new T.WebGLRenderer({canvas:c,alpha:true,antialias:true}),s=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,1,5000),group=new T.Group()
+r.setPixelRatio(Math.min(2,devicePixelRatio))
+s.add(group,new T.HemisphereLight(0xfffaff,0xd4bfaa,1.65))
+let light=new T.DirectionalLight(0xfff4e3,2.1);light.position.set(3,5,4);s.add(light)
+let solo=false,H,D,N,W,R,insert,profile,wall,face,yaw=1.31,pitch=.105,zoom=1,span
+function mesh(g,color,parent=group){
+let m=new T.Mesh(g,new T.MeshStandardMaterial({color,side:T.DoubleSide}));parent.add(m);return m}
+let rearView=false,wiring=false,groove,closeup=false,fixings=[],outerPins,innerPins,frontPins,frontMode=false
+function board(points,color,hole=false,solid=false,depth=16,blind=false,extra=[],pilots=false,slot=false,top=false,edgeDrill=[]){
+let shape=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)))
+if(slot)shape.holes.push(new T.Path(groove.map(([x,y])=>new T.Vector2(x,y))))
+for(const [x,y] of edgeDrill){
+ const cut=new T.Path();cut.absarc(x,y,Number($('pilot').value)/2,0,Math.PI*2,true);shape.holes.push(cut)
+}
+const pattern=points===profile?outerPins:points===insert?innerPins:blind?[...outerPins,...innerPins]:extra
+for(const [x,y] of pattern){let path=new T.Path();path.absarc(x,y,3.15,0,Math.PI*2,true);shape.holes.push(path)}
+if(pilots)for(const [x,y] of fixings){
+ const pilot=new T.Path();pilot.absarc(x,y,1.25,0,Math.PI*2,true);shape.holes.push(pilot)
+}
+if(hole){let path=new T.Path();path.absarc(W/2,96,R,0,Math.PI*2,true);shape.holes.push(path)}
+let g=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:48}),m=mesh(g,color)
+m.add(new T.LineSegments(new T.EdgesGeometry(g,24),new T.LineBasicMaterial({color:0x603e24,transparent:true,opacity:.6})))
+return m}
+// Rear-edge cutting before glue-up. The same circle intersects each lamination.
+let slices=false
+const affected=i=>Math.abs((i-(N+1)/2)*16)<33
+function boreLayers(){return Array.from({length:N},(_,k)=>N-k).filter(affected)}
+
+function routedLayer(i,color){
+ const left=16*(i-1-N/2),right=left+16
+ const j=profile.findIndex(([x,y])=>x===D-16&&y===H-52)
+ if(j<0)throw Error('Missing rear segment')
+ const hi=H-110,lo=H-178
+ const upper=[...profile.slice(0,2),[D,hi],[D-16,hi],...profile.slice(j)]
+ const lower=[[D,lo],...profile.slice(2,j),[D-16,lo]]
+ const a=board(upper,color,false,false,16,false,outerPins.slice(0,2),false,false,true)
+ a.add(board(lower,color,false,false,16,false,outerPins.slice(2)))
+ const l=Math.max(-25,left),r=Math.min(25,right)
+ let rim=[]
+ for(let k=0;k<=64;k++){
+  const t=Math.acos(l/25)+(Math.acos(r/25)-Math.acos(l/25))*k/64
+  rim.push([25*Math.cos(t)-left,25*Math.sin(t)])
+ }
+ if(left< -25)rim.unshift([0,0])
+ if(right>25)rim.push([16,0])
+ for(let sign of [1,-1]){
+  const pts=[[0,34*sign],[16,34*sign],...rim.map(([x,y])=>[x,y*sign]).reverse()]
+  const holes=[-22,22].filter(x=>left<x&&x<right).map(x=>[x-left,sign*22])
+  const piece=board(pts,color,false,false,holes.length?10:16,false,[],false,false,false,holes)
+  if(holes.length){const back=board(pts,color,false,false,6);back.position.z=10;piece.add(back)}
+  piece.name='boreRim';piece.rotation.y=-Math.PI/2;piece.position.set(D,H-144,0)
+  a.add(piece)
+ }
+ return a
+}
+function terminal(gap){
+ const shell=new T.Group();group.add(shell);shell.name='PT57NG'
+ shell.position.set(0,H/2-144,-D/2-gap)
+ function axial(rad,len,z,col,x=0,y=0){
+  const m=mesh(new T.CylinderGeometry(rad,rad,len,64),col,shell)
+  m.position.set(x,y,z);m.rotation.x=Math.PI/2;return m
+ }
+ function box(w,h,d,x,y,z,c){const m=mesh(new T.BoxGeometry(w,h,d),c,shell);m.position.set(x,y,z)}
+ const flange=new T.Shape()
+ flange.moveTo(-26,-28.5);flange.lineTo(26,-28.5);flange.quadraticCurveTo(28.5,-28.5,28.5,-26)
+ flange.lineTo(28.5,26);flange.quadraticCurveTo(28.5,28.5,26,28.5);flange.lineTo(-26,28.5)
+ flange.quadraticCurveTo(-28.5,28.5,-28.5,26);flange.lineTo(-28.5,-26);flange.quadraticCurveTo(-28.5,-28.5,-26,-28.5)
+ for(let x of [-22,22])for(let y of [-22,22]){
+  let path=new T.Path();path.absarc(x,y,1.75,0,Math.PI*2,true);flange.holes.push(path)
+  axial(3.2,1.7,-4.7-gap*.36,0x93999f,x,y)
+  box(4.4,.65,.3,x,y,-5.6-gap*.36,0x181818);box(.65,4.4,.3,x,y,-5.6-gap*.36,0x181818)
+ }
+ const well=new T.Path();well.absarc(0,0,20,0,Math.PI*2,true);flange.holes.push(well)
+ mesh(new T.ExtrudeGeometry(flange,{depth:4,bevelEnabled:false,curveSegments:36}),0x25292e,shell).position.z=-4
+ const cup=new T.Shape();cup.absarc(0,0,24.5,0,Math.PI*2);cup.holes.push(well)
+ mesh(new T.ExtrudeGeometry(cup,{depth:15,bevelEnabled:false,curveSegments:36}),0x303439,shell)
+ axial(20,2,14,0x141619)
+ for(const sign of [-1,1]){
+  const x=sign*9
+  box(17,21,10,x,1,7,0x34383b)
+  box(14,7,4,x,6,.2,sign<0?0xd82927:0x101217)
+  axial(2.5,2,1,0x09090a,x,-3)
+  box(4,1,9,x,0,19.5,0xc99647)
+ }
+}
+function build(){
+$('focus').style.background=yaw===0&&pitch===0?'#d3eee7':''
+for(const k of ['side','driver'])$(k).disabled=solo
+
+group.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});group.clear()
+;[H,D,N,R]=['h','d','n','hole'].map(id=>+$(id).value);W=16*(N+2);R/=2
+// Original section coordinates in mm, measured from the front top edge.
+function section(commands){
+ const points=[]
+ for(const v of commands){
+  if(v.length===2){points.push(v);continue}
+  const [x,y]=points.at(-1),[a,b,c,d,u,w]=v
+  for(let i=1;i<=32;i++){
+   let t=i/32,k=1-t
+   points.push([k**3*x+3*k*k*t*a+3*k*t*t*c+t**3*u,k**3*y+3*k*k*t*b+3*k*t*t*d+t**3*w])
+  }
+ }
+ return points.map(([x,y])=>[x<=16?x:x>=258?D+x-274:16+(x-16)*(D-32)/242,
+ H-(y<=192?y:y>=464?H+y-480:192+(y-192)*(H-208)/272)])
+}
+profile=section([[16, 0], [274, 0], [274, 480], [0, 480], [0, 464], [222, 464], [241.88, 464, 258, 447.88, 258, 428], [258, 52], [258, 32.12, 241.88, 16, 222, 16], [180, 16], [160.12, 16, 144, 32.12, 144, 52], [144, 318], [144, 329.05, 135.05, 338, 124, 338], [63, 338], [52.33, 338, 52.33, 322, 63, 322], [106, 322], [118.15, 322, 128, 312.15, 128, 300], [128, 256], [128, 243.85, 118.15, 234, 106, 234], [63, 234], [52.33, 234, 52.33, 218, 63, 218], [106, 218], [118.15, 218, 128, 208.15, 128, 196], [128, 166], [128, 109, 88, 16, 34, 16], [16, 16]])
+insert=section([[16, 166], [80, 166], [90.66999999999999, 166, 90.66999999999999, 182, 80, 182], [46, 182], [29.430000000000007, 182, 16, 195.43, 16, 212], [16, 248], [16, 260.15, 25.849999999999994, 270, 38, 270], [80, 270], [90.66999999999999, 270, 90.66999999999999, 286, 80, 286], [38, 286], [25.849999999999994, 286, 16, 295.85, 16, 308], [16, 336], [16, 356.99, 33.010000000000005, 374, 54, 374], [144, 374], [170.51, 374, 192, 352.51, 192, 326], [192, 76], [192, 65.33, 208, 65.33, 208, 76], [208, 326], [208, 361.35, 179.35, 390, 144, 390], [24, 390], [10.75, 390, 0, 379.25, 0, 366], [0, 192], [16, 192]])
+const route=section([[62, 96], [90, 100, 108, 136, 108, 167], [108, 190, 98, 200, 74, 200], [59, 200], [27, 200, 27, 252, 59, 252], [81, 252], [116, 252, 116, 304, 81, 304], [59, 304], [27, 304, 27, 356, 59, 356], [120, 356], [158, 356, 168, 348, 168, 308], [168, 77], [168, 24, 233, 24, 233, 77], [233, 370], [233, 413, 206, 427, 159, 427], [-27, 427]])
+wall=[[16,H],[D,H],[D,0],[0,0],[0,H-192],[16,H-192]]
+face=[[0,0],[W,0],[W,192],[0,192]]
+const radius=+$('pcd').value/2
+fixings=Array.from({length:4},(_,i)=>{
+ const a=(+$('angle').value+90*i)*Math.PI/180
+ return [W/2+radius*Math.cos(a),96+radius*Math.sin(a)]
+})
+const valid=radius-R>=6&&radius>=65&&fixings.every(([x,y])=>Math.min(x,W-x,y,192-y)>=10&&x>20&&x<W-20&&y>=18&&y<=174)
+if(!valid)fixings=[]
+$('trial').disabled=!valid
+$('note').textContent=valid?'Пилот Ø2,5 мм, глубина 13 мм. До сверления сверьте шаблон с корзиной.':'Мало места у выреза или стенки. Измените диаметр или угол.'
+$('mount').style.background=closeup?'#d3eee7':''
+frontPins=[[8,40],[8,152],[W-8,40],[W-8,152]]
+const entry=D-38,exit=78
+groove=[]
+for(const [x,a] of [[entry,-Math.PI/2],[exit,Math.PI/2]])for(let j=0;j<=16;j++){
+ const t=a+j*Math.PI/16;groove.push([x+2.5*Math.cos(t),H-144+2.5*Math.sin(t)])
+}
+$('wireInfo').textContent='Пазы 5 × 4 мм изнутри. Оси на 144 мм от верха. От фасада '+exit.toFixed(1)+'–'+entry.toFixed(1)+' мм между центрами фрезы. Торцы слева направо сзади: '+boreLayers().join(' · ')+'.'
+const rearWall=[[30,H],...wall.slice(1,-1),[30,H-192]]
+const strip=[[0,0],[16,0],[16,192],[0,192]]
+let e=frontMode||closeup||rearView?0:+$('gap').value/100
+const travel=frontMode?+ $('gap').value:100*e
+$('panel').style.background=frontMode?'#d3eee7':''
+outerPins=[[48,H-8],[D-10,H-26],[D-10,26],[48,8]]
+innerPins=section([[40,174],[200,112],[104,382]])
+$('pinInfo').textContent='7 буковых стержней Ø6 × '+(N*16+12)+' мм. Сверление Ø6,3 мм. В боковинах — глухое, 8 мм изнутри.'
+$('pins').disabled=solo
+if(!solo&&!slices&&$('pins').checked){
+ for(const [x,y] of [...outerPins,...innerPins]){
+  const pin=mesh(new T.CylinderGeometry(3,3,N*16+12,32),0x00848c)
+  pin.name='pin';pin.rotation.z=Math.PI/2;pin.position.set(0,y-H/2,D/2-x)
+ }
+}
+for(let i=0;i<N+2;i++){
+if(slices&&!affected(i))continue
+if(i===N+1&&!$('side').checked)continue
+let end=i===0||i===N+1,m=!end&&Math.abs((i-(N+1)/2)*16)<33?routedLayer(i,i%2?0xdcb279:0xe4bd85):board(end?rearWall:profile,end?0xd4a365:i%2?0xdcb279:0xe4bd85,false,false,end?(i===0?8:4):16,end&&i!==0,[],false,end&&i!==0)
+if(end){
+ const seat=board(rearWall,0xd4a365,false,false,4,true)
+ seat.position.z=i===0?8:4;m.add(seat)
+ const inner=board(rearWall,0xd4a365,false,false,i===0?4:8,i===0,[],false,i===0)
+ inner.position.z=i===0?12:8;m.add(inner)
+ // Front 14 mm of the same cheek, modeled along the drill axis.
+ const nose=board(strip,0xd4a365,false,false,14,false,[[8,40],[8,152]])
+ nose.rotation.y=-Math.PI/2;nose.position.set(30,H-192,0);nose.name='edgeBores';m.add(nose)
+}
+if(!end&&!solo)m.add(board(insert,i%2?0xdcb279:0xe4bd85));m.rotation.y=Math.PI/2;m.position.set((i-(N+1)/2)*(16+(solo?0:32*e))-8+(end?Math.sign(i-1)*90*e:0),-H/2,D/2)}
+if(!solo&&!slices){
+if(closeup)for(const part of group.children)part.visible=false
+const pull=closeup?+$('gap').value:95*e
+let f=board(face,0xe9bd81,true,false,3,false,frontPins)
+const middle=board(face,0xe9bd81,true,false,5,false,frontPins,true)
+middle.position.z=3;f.add(middle)
+f.position.set(-W/2,H/2-192,D/2-16+travel)
+const skin=board(face,0xe9bd81,true,false,8,false,[],true)
+skin.position.z=8;f.add(skin)
+if($('pins').checked)for(const [x,y] of frontPins){
+ const peg=mesh(new T.CylinderGeometry(3,3,20,36),0x007e86,f)
+ peg.rotation.x=Math.PI/2;peg.position.set(x,y,-3);peg.name='frontPin'
+}
+if($('driver').checked){
+let p=new T.Group();group.add(p);p.position.set(0,H/2-96,D/2+travel+pull+1)
+function plate(shape,depth,z,color,parent){
+ const m=mesh(new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:48}),color,parent)
+ m.position.z=z;return m
+}
+const seal=new T.Shape();seal.absarc(0,0,Math.min(64.5,Math.max(R+1,radius-4.4)),0,Math.PI*2)
+const bore=new T.Path();bore.absarc(0,0,Math.max(R,56),0,Math.PI*2,true);seal.holes.push(bore)
+plate(seal,1,16+pull*.25,0x21736f,f).position.set(W/2,96,16+pull*.25)
+for(const [x,y] of fixings){
+ const a=Math.atan2(y-96,x-W/2)
+ const ear=new T.Shape();ear.moveTo(55,-6);ear.lineTo(radius,-6);ear.absarc(radius,0,6,-Math.PI/2,Math.PI/2);ear.lineTo(55,6);ear.closePath()
+ const pass=new T.Path();pass.absarc(radius,0,2,0,Math.PI*2,true);ear.holes.push(pass)
+ plate(ear,2,0,0x353942,p).rotation.z=a
+ const pad=new T.Shape();pad.absarc(0,0,4.35,0,Math.PI*2)
+ const padHole=new T.Path();padHole.absarc(0,0,2,0,Math.PI*2,true);pad.holes.push(padHole)
+ plate(pad,1,16,0x21736f,f).position.set(x,y,16+pull*.25)
+ const screw=new T.Group();p.add(screw);screw.name='screw';screw.position.set(x-W/2,y-96,2+pull*.49)
+ function metal(t,b,h,z){
+  const piece=mesh(new T.CylinderGeometry(t,b,h,28),0xa4b4bf,screw)
+  piece.rotation.x=Math.PI/2;piece.position.z=z
+ }
+ metal(1.75,1.75,13,-6.5);metal(1.75,0,3,-14.5);metal(3.1,3.5,2.4,1.2)
+ for(let j=0;j<2;j++){let slot=mesh(new T.BoxGeometry(4,.85,.2),0x293138,screw);slot.position.z=2.4;slot.rotation.z=j*Math.PI/2}
+}
+function cyl(t,b,h,z,col,open=false){let m=mesh(new T.CylinderGeometry(t,b,h,80,1,open),col,p);m.rotation.x=Math.PI/2;m.position.z=z}
+cyl(55,32,36,-18,0x35383b,true);cyl(32,32,19,-45,0x282b30)
+cyl(65,65,4,2,0x24272b,true);cyl(49,16,24,-8,0x393d43,true);cyl(16,16,27,-4,0x161b20)
+for(let [rad,t,z,col] of [[59,6,3,0x202327],[50,4,5,0x111315],[15,2,10,0x919395]])mesh(new T.TorusGeometry(rad,t,16,96),col,p).position.z=z
+mesh(new T.SphereGeometry(13,40,24),0x42464a,p).position.z=8}
+}
+$('flow').disabled=slices||solo||!!e||$('side').checked
+if(!$('flow').disabled&&$('flow').checked){
+ const path=new T.CurvePath()
+ const pts=route.map(([x,y])=>new T.Vector3(W/2-14,y-H/2,D/2-x))
+ pts.slice(1).forEach((v,i)=>path.add(new T.LineCurve3(pts[i],v)))
+ const guide=new T.Group();group.add(guide)
+ function marker(g){let obj=new T.Mesh(g,new T.MeshBasicMaterial({color:0x006a70}));guide.add(obj);return obj}
+ marker(new T.TubeGeometry(path,480,1.5,8,false))
+ for(let i=0;i<16;i++){
+  const t=(i+.94)/16,cone=marker(new T.ConeGeometry(5.4,13,16))
+  cone.position.copy(path.getPoint(t))
+  cone.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),path.getTangent(t))
+ }
+}
+$('cable').style.background=wiring?'#d3eee7':''
+const installed=$('installed').checked,offset=rearView?Number($('gap').value)*.65:0
+$('slices').style.background=slices?'#d3eee7':''
+$('back').style.background=rearView?'#d3eee7':''
+$('showWire').disabled=solo||closeup||!!e||frontMode||!installed||!!offset
+$('installed').disabled=solo||closeup||!!e
+$('gapLabel').textContent=rearView?'Отодвинуть клеммник ':'Раздвинуть слои '
+if(wiring)group.traverse(m=>{if(m.material){m.material.transparent=true;m.material.opacity=m.isLineSegments?.09:.115;m.material.depthWrite=false}})
+if(!slices&&!solo&&!closeup&&!e&&installed){
+ terminal(offset)
+ const dx=9
+ for(const sign of [-1,1]){
+  const X=sign*dx,Y=H/2-144,Z=-D/2,red=sign<0
+  const color=red?0xe42f25:0x202c38
+  if($('showWire').checked&&!frontMode&&!offset){
+   const b=N*8
+   const pt=(x,d,h=144)=>new T.Vector3(sign*x,H/2-h,D/2-d)
+   const start=pt(dx,D-24),end=pt(b+2,entry-12),lead=pt(b+2,exit+12)
+   const path=new T.CurvePath()
+   path.add(new T.CubicBezierCurve3(start,pt(dx,D-37),pt(b-12,entry+3),pt(b-6,entry)))
+   path.add(new T.CubicBezierCurve3(pt(b-6,entry),pt(b+2,entry-4),pt(b+2,entry-6),end))
+   path.add(new T.LineCurve3(end,lead))
+   path.add(new T.CubicBezierCurve3(lead,pt(b+2,exit+3),pt(b+1,exit+2),pt(b-7,exit)))
+   path.add(new T.CubicBezierCurve3(pt(b-7,exit),pt(b-30,exit-5,144),pt(41,63,137),pt(32,44,119)))
+   const wire=mesh(new T.TubeGeometry(path,220,1.35,12,false),color)
+   wire.name='wire';wire.userData.length=path.getLength()
+   const contact=mesh(new T.BoxGeometry(6,5,11),0xb79855);contact.position.copy(pt(32,44,119))
+  }
+ }
+}
+span=solo?W+280*e:W+e*((N+1)*32+180)
+$('size').textContent=H+' × '+W+' × '+D+' мм · В × Ш × Г'
+$('info').textContent=N+' пар профилей + 2 боковины + фасад '+W+' × 192 мм'
+$('pct').textContent=Math.round(rearView||closeup?+$('gap').value:travel)+' %';draw()}
+function draw(){
+let w=c.clientWidth,h=c.clientHeight,k=Math.min((h-94)/(H+100),(w-24)/(span+D*.86+120*$('gap').value/100))*zoom
+if(slices)k=Math.min((h-120)/150,(w-32)/250)*zoom;if(rearView)k=Math.min((h-120)/170,(w-32)/225)*zoom;if(wiring)k=Math.min((h-115)/(D*.62+170),(w-40)/(D+W*.86))*zoom;if(closeup)k=Math.min((h-112)/285,(w-32)/(W+170))*zoom;r.setSize(w,h,false);Object.assign(cam,{left:-w/2/k,right:w/2/k,top:h/2/k,bottom:-h/2/k})
+cam.position.setFromSphericalCoords(2000,Math.PI/2-pitch,yaw);const aim=slices?new T.Vector3(0,H/2-144,-D/2+8):rearView?new T.Vector3(0,H/2-144,-D/2-16):wiring?new T.Vector3(0,H/2-134,0):closeup?new T.Vector3(0,H/2-96,D/2+0.65*Number($("gap").value)):new T.Vector3();cam.position.add(aim);cam.lookAt(aim);cam.updateProjectionMatrix();r.render(s,cam)}
+$('focus').onclick=()=>mode(0,0,0,true)
+function mode(angle,tilt,g,side,only=false){slices=false;rearView=false;wiring=false;closeup=false;frontMode=false;solo=only;yaw=angle;pitch=tilt;zoom=1;$('gap').value=g;$('side').checked=side;build()}
+$('panel').onclick=()=>{slices=false;rearView=false;wiring=false;
+ $('pins').checked=true;closeup=false;solo=false;frontMode=true;$('side').checked=true
+ $('gap').value=85;yaw=.96;pitch=.21;zoom=1;build()
+}
+$('slices').onclick=()=>{
+ slices=true;rearView=solo=frontMode=closeup=wiring=false
+ $('gap').value=64;yaw=Math.PI+.29;pitch=.12;zoom=1;build()
+}
+$('back').onclick=()=>{
+ slices=false;rearView=true;solo=frontMode=closeup=wiring=false
+ $('gap').value=65;$('installed').checked=true;$('side').checked=true
+ yaw=Math.PI+.78;pitch=.21;zoom=1;build()
+}
+$('cable').onclick=()=>{
+ $('showWire').checked=true;$('driver').checked=true
+ mode(1.02,.52,0,true);wiring=true;build()
+}
+$('whole').onclick=()=>mode(.62,.27,0,true)
+$('cut').onclick=()=>($('flow').checked=true,mode(Math.PI/2,0,0,false))
+$('parts').onclick=()=>mode(.64,.23,80,true)
+for(let id of ['gap','side','driver','flow','pins','showWire','installed'])$(id).oninput=()=>{if(id==='gap'||id==='side')wiring=false;build()}
+for(let id of ['h','d','n','hole'])$(id).onchange=function(){this.value=Math.max(+this.min,Math.min(+this.max,Math.round(+this.value)));build()}
+c.onpointerdown=e=>c.setPointerCapture(e.pointerId)
+c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId)){yaw-=e.movementX*.01;pitch=Math.max(-1.5,Math.min(1.5,pitch+e.movementY*.01));draw()}}
+c.onwheel=e=>{e.preventDefault();zoom=Math.max(.35,Math.min(4,zoom*Math.exp(-e.deltaY*.001)));draw()}
+function dxf(){
+let out=[0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1015',9,'$INSUNITS',70,4,0,'ENDSEC',0,'SECTION',2,'ENTITIES']
+function poly(points,x,y,name){out.push(0,'LWPOLYLINE',100,'AcDbEntity',8,name,100,'AcDbPolyline',90,points.length,70,1);for(let [i,j] of points)out.push(10,i+x,20,j+y)}
+for(let i=0;i<N+2;i++)poly(i<N?profile:i===N?wall:wall.map(([x,y])=>[D-x,y]),i%4*(D+24),Math.floor(i/4)*(H+24),i<N&&affected(i+1)?'CORE_EDGE_'+(i+1):i<N?'CORE':'SIDE')
+for(let i=N;i<N+2;i++)poly(groove.map(([x,y])=>[i===N?x:D-x,y]),i%4*(D+24),Math.floor(i/4)*(H+24),'WIRE_POCKET_4')
+let base=Math.ceil((N+2)/4)*(H+24);for(let i=0;i<N;i++)poly(insert,i%4*(D+24),base+Math.floor(i/4)*(H+24),'INSERT');let y=base+Math.ceil(N/4)*(H+24);poly(face,0,y,'FRONT')
+function drill(i,offset,list,name){
+ for(const [a,b] of list)out.push(0,'CIRCLE',100,'AcDbEntity',8,name,100,'AcDbCircle',10,i%4*(D+24)+a,20,offset+Math.floor(i/4)*(H+24)+b,30,0,40,3.15)
+}
+for(let i=0;i<N;i++){drill(i,0,outerPins,'PIN_THRU');drill(i,base,innerPins,'PIN_THRU')}
+for(let i=N;i<N+2;i++)drill(i,0,[...outerPins,...innerPins].map(([x,y])=>[i===N?x:D-x,y]),'BLIND_8')
+for(const [x,v] of frontPins)out.push(0,'CIRCLE',100,'AcDbEntity',8,'FACE_BACK_8',100,'AcDbCircle',10,x,20,y+v,30,0,40,3.15)
+out.push(0,'CIRCLE',100,'AcDbEntity',8,'CUT',100,'AcDbCircle',10,W/2,20,y+96,30,0,40,R,0,'ENDSEC',0,'EOF')
+return out.join('\r\n')+'\r\n'}
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([dxf()]));a.download='FC2130-274.dxf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+$('mount').onclick=()=>{slices=false;rearView=false;wiring=false;
+ closeup=true;solo=false;frontMode=false;$('settings').open=true;$('driver').checked=true
+ $('gap').value=75;yaw=.78;pitch=.21;zoom=1;build()
+}
+for(const id of ['pcd','angle'])$(id).onchange=function(){this.value=Math.min(+this.max,Math.max(+this.min,+this.value));build()}
+function template(){
+ const rows=[0,'SECTION',2,'HEADER',9,'$INSUNITS',70,4,0,'ENDSEC',0,'SECTION',2,'ENTITIES']
+ for(const [x,y,r,name] of [[W/2,96,R,'REFERENCE'],...fixings.map(([x,y])=>[x,y,1.25,'TEST_PILOT_13'])])rows.push(0,'CIRCLE',8,name,10,x,20,y,40,r)
+ for(let i=0;i<4;i++){const [x,y]=face[i],[u,v]=face[(i+1)%4];rows.push(0,'LINE',8,'REFERENCE',10,x,20,y,11,u,21,v)}
+ return [...rows,0,'ENDSEC',0,'EOF'].join('\r\n')+'\r\n'
+}
+$('trial').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([template()]));a.download='TEST-driver-'+$('pcd').value+'mm.dxf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+function rearDrawing(){
+ const out=[0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1015',9,'$INSUNITS',70,4,0,'ENDSEC',0,'SECTION',2,'ENTITIES']
+ const v=H-144
+ function poly(name,P){
+  out.push(0,'LWPOLYLINE',100,'AcDbEntity',8,name,100,'AcDbPolyline',90,P.length,70,1)
+  for(const [x,y,b=0] of P)out.push(10,x,20,y,42,b)
+ }
+ boreLayers().forEach((i,k)=>{
+  const x=k*40,L=(N/2-i)*16,R=L+16
+  poly('REF_EDGE_'+i,[[x,0],[x+16,0],[x+16,H],[x,H]])
+  const a=Math.max(-25,L),b=Math.min(25,R),A=x+a-L,B=x+b-L
+  const p=Math.sqrt(625-a*a),q=Math.sqrt(625-b*b)
+  const bulge=-Math.tan((Math.acos(a/25)-Math.acos(b/25))/4)
+  const P=[[A,v+p,bulge],[B,v+q]]
+  if(q>0)P.push([B,v-q])
+  P[P.length-1][2]=bulge
+  if(p>0)P.push([A,v-p])
+  poly('REMOVE_16_LAYER_'+i,P)
+  for(const u of [-22,22])if(u>L&&u<R)for(const y of [v-22,v+22])
+    out.push(0,'CIRCLE',100,'AcDbEntity',8,'PT_BLIND_10',100,'AcDbCircle',10,x+u-L,20,y,30,0,40,Number($('pilot').value)/2)
+ })
+ return [...out,0,'ENDSEC',0,'EOF'].join('\r\n')+'\r\n'
+}
+$('pilot').onchange=function(){this.value=Math.max(1.5,Math.min(2.8,Math.round(Number(this.value)*10)/10));build()}
+$('rearDXF').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rearDrawing()]));a.download='PT57NG-edges.dxf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+window.onresize=draw;mode(1.19,.14,0,false)
+</script></html>
+
+
